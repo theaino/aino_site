@@ -54,9 +54,21 @@ templ MoodStats(moods []models.Mood) {
     {{
       mean := float64(0)
       moodCounts := make(map[int]int, 0)
+      longestStreak := 0
+      latestStreak := 0
+      var lastDay time.Time
       for _, mood := range moods {
+        if isFollowingDay(lastDay, mood.Date) {
+          latestStreak += 1
+        } else {
+          latestStreak = 1
+        }
+        if latestStreak > longestStreak {
+          longestStreak = latestStreak
+        }
         mean += float64(mood.Value)
         moodCounts[mood.Value]++
+        lastDay = mood.Date
       }
       if len(moods) != 0 {
         mean /= float64(len(moods))
@@ -103,6 +115,23 @@ templ MoodStats(moods []models.Mood) {
     <h1>Stats</h1>
     <a href="/adm">Index</a>
     <hr/>
+    <table>
+      <tbody>
+        <tr>
+          <th scope="row">entry count</th>
+          <td>{ len(moods) }</td>
+        </tr>
+        <tr>
+          <th scope="row">current streak</th>
+          <td>{ fmt.Sprintf("%d", latestStreak) + pluralString(" day", latestStreak) }</td>
+        </tr>
+        <tr>
+          <th scope="row">longest streak</th>
+          <td>{ fmt.Sprintf("%d", longestStreak) + pluralString(" day", longestStreak) }</td>
+        </tr>
+      </tbody>
+    </table>
+    <hr/>
     <div class="stats">
       <table>
         <tbody>
@@ -135,12 +164,14 @@ templ MoodStats(moods []models.Mood) {
               for offset := 1; offset < 4; offset++ {
                 {{ value := 13 - (row * 3 + offset) }}
                 <th scope="row" class="black-text" style={ "background-color: " + moodColor(value) }>{ value }</th>
-                <td
-                  if offset != 3 {
-                    style="padding-right: 5px;"
-                  }
-                >
-                  { moodCounts[value] }
+                <td>
+                  <span
+                    if offset != 3 {
+                      style="padding-right: 5px;"
+                    }
+                  >
+                    { moodCounts[value] }
+                  </span>
                 </td>
               }
             </tr>
@@ -162,6 +193,7 @@ templ MoodStats(moods []models.Mood) {
       th, td {
         border-top: 1px solid white;
         border-bottom: 1px solid white;
+        padding: 3px;
       }
 
       .black-text {
@@ -233,3 +265,19 @@ func moodColor(value int) string {
   return floatMoodColor(float64(value))
 }
 
+func isFollowingDay(currentTime, candidateTime time.Time) bool {
+    y1, m1, d1 := currentTime.Date()
+    y2, m2, d2 := candidateTime.Date()
+
+    nextDay := time.Date(y1, m1, d1+1, 0, 0, 0, 0, currentTime.Location())
+    actualDay := time.Date(y2, m2, d2, 0, 0, 0, 0, currentTime.Location())
+
+    return nextDay.Equal(actualDay)
+}
+
+func pluralString(s string, count int) string {
+  if count == 1 {
+    return s
+  }
+  return s + "s"
+}
