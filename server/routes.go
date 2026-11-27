@@ -56,6 +56,17 @@ func (s *Server) Route(auth *Auth) {
 			w.WriteHeader(http.StatusOK)
 			adm.Index(moods).Render(context.Background(), w)
 		})
+
+		r.Get("/stats", func(w http.ResponseWriter, r *http.Request) {
+			ctx := context.Background()
+			moods, err := G[models.Mood](s.DB).Order("date").Find(ctx)
+			if err != nil {
+				w.WriteHeader(http.StatusInternalServerError)
+				return
+			}
+			w.WriteHeader(http.StatusOK)
+			adm.MoodStats(moods).Render(context.Background(), w)
+		})
 		
 		r.Get("/mood", func(w http.ResponseWriter, r *http.Request) {
 			http.Redirect(w, r, "/adm/mood/" + time.Now().Format(models.DateFormat), http.StatusFound)

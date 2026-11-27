@@ -4,45 +4,171 @@ import "strconv"
 import "ainosite/models"
 import "time"
 import "github.com/lucasb-eyer/go-colorful"
+import "fmt"
+import "math"
 
 templ moodTimeline(moods []models.Mood) {
-  {{
-    startDay := time.Now()
-    if len(moods) > 0 {
-      moodPadding := int(moods[0].Date.Weekday() - 1) % 7
-      startDay = moods[0].Date.AddDate(0, 0, -moodPadding)
-    }
-  }}
-  {{ moodIdx := 0 }}
-  <div class="mood-grid">
-    if len(moods) > 0 {
-      for day := startDay; day.Before(moods[len(moods)-1].Date.AddDate(0, 0, 1)); day = day.AddDate(0, 0, 1) {
-        if moods[moodIdx].Date.Year() == day.Year() && moods[moodIdx].Date.YearDay() == day.YearDay() {
-          <div class="mood" style={ "background-color: " + moodColor(moods[moodIdx].Value) }>
-            <b>{ moods[moodIdx].Value }</b>
-          </div>
-          {{ moodIdx++ }}
-        } else {
-          <div class="mood" style="background-color: gray"></div>
+  @Layout() {
+    {{
+      startDay := time.Now()
+      if len(moods) > 0 {
+        moodPadding := int(moods[0].Date.Weekday() - 1) % 7
+        startDay = moods[0].Date.AddDate(0, 0, -moodPadding)
+      }
+    }}
+    {{ moodIdx := 0 }}
+    <div class="mood-grid">
+      if len(moods) > 0 {
+        for day := startDay; day.Before(moods[len(moods)-1].Date.AddDate(0, 0, 1)); day = day.AddDate(0, 0, 1) {
+          if moods[moodIdx].Date.Year() == day.Year() && moods[moodIdx].Date.YearDay() == day.YearDay() {
+            <div class="mood" style={ "background-color: " + moodColor(moods[moodIdx].Value) }>
+              <b>{ moods[moodIdx].Value }</b>
+            </div>
+            {{ moodIdx++ }}
+          } else {
+            <div class="mood" style="background-color: gray"></div>
+          }
         }
       }
-    }
-  </div>
-  <style>
-    div.mood {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      color: black;
-      width: 50px;
-      height: 50px;
-    }
-    div.mood-grid {
-      width: fit-content;
-      display: grid;
-      grid-template-columns: repeat(7, 1fr);
-    }
-  </style>
+    </div>
+    <style>
+      div.mood {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: black;
+        width: 50px;
+        height: 50px;
+      }
+      div.mood-grid {
+        width: fit-content;
+        display: grid;
+        grid-template-columns: repeat(7, 1fr);
+      }
+    </style>
+  }
+}
+
+templ MoodStats(moods []models.Mood) {
+  @Layout() {
+    {{
+      mean := float64(0)
+      moodCounts := make(map[int]int, 0)
+      for _, mood := range moods {
+        mean += float64(mood.Value)
+        moodCounts[mood.Value]++
+      }
+      if len(moods) != 0 {
+        mean /= float64(len(moods))
+      }
+      stdDev := float64(0)
+      for _, mood := range moods {
+        diff := float64(mood.Value) - mean
+        stdDev += diff * diff
+      }
+      if len(moods) != 0 {
+        stdDev = math.Sqrt(stdDev / float64(len(moods)))
+      }
+
+      q1 := 0
+      q2 := 0
+      q3 := 0
+      count := 0
+
+      mode := 0
+      modeCount := 0
+      for moodValue := 1; moodValue < 13; moodValue++ {
+        moodCount := moodCounts[moodValue]
+        q1Pos := len(moods) / 4
+        q2Pos := len(moods) / 2
+        q3Pos := 3 * len(moods) / 4
+        if q1Pos >= count && q1Pos < count + moodCount {
+          q1 = moodValue
+        }
+        if q2Pos >= count && q2Pos < count + moodCount {
+          q2 = moodValue
+        }
+        if q3Pos >= count && q3Pos < count + moodCount {
+          q3 = moodValue
+        }
+        if moodCount > modeCount {
+          mode = moodValue
+          modeCount = moodCount
+        }
+        count += moodCount
+      }
+
+      iqr := q3 - q1
+    }}
+    <h1>Stats</h1>
+    <a href="/adm">Index</a>
+    <hr/>
+    <div class="stats">
+      <table>
+        <tbody>
+          <tr>
+            <th scope="row">Mean</th>
+            <td class="black-text" style={ "background-color: " + floatMoodColor(mean) }>{ fmt.Sprintf("%.2f", mean) }</td>
+          </tr>
+          <tr>
+            <th scope="row">Median</th>
+            <td class="black-text" style={ "background-color: " + moodColor(q2) }>{ q2 }</td>
+          </tr>
+          <tr>
+            <th scope="row">Mode</th>
+            <td class="black-text" style={ "background-color: " + moodColor(mode) }>{ mode }</td>
+          </tr>
+          <tr>
+            <th scope="row">&sigma;</th>
+            <td>{ fmt.Sprintf("%.2f", stdDev) }</td>
+          </tr>
+          <tr>
+            <th scope="row">IQR</th>
+            <td>{ fmt.Sprintf("%d", iqr) }</td>
+          </tr>
+        </tbody>
+      </table>
+      <table>
+        <tbody>
+          for row := 0; row < 4; row++ {
+            <tr>
+              for offset := 1; offset < 4; offset++ {
+                {{ value := 13 - (row * 3 + offset) }}
+                <th scope="row" class="black-text" style={ "background-color: " + moodColor(value) }>{ value }</th>
+                <td
+                  if offset != 3 {
+                    style="padding-right: 5px;"
+                  }
+                >
+                  { moodCounts[value] }
+                </td>
+              }
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <style>
+      .stats {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 15px;
+      }
+      
+      table {
+        border-collapse: collapse;
+      }
+
+      th, td {
+        border-top: 1px solid white;
+        border-bottom: 1px solid white;
+      }
+
+      .black-text {
+        color: black;
+      }
+    </style>
+  }
 }
 
 templ Mood(mood models.Mood) {
@@ -97,9 +223,13 @@ templ Mood(mood models.Mood) {
   }
 }
 
-func moodColor(value int) string {
+func floatMoodColor(value float64) string {
   red, _ := colorful.Hex("#ff0000")
   green, _ := colorful.Hex("#00ff00")
   return red.BlendHsv(green, float64(value - 1) / 11).Hex()
+}
+
+func moodColor(value int) string {
+  return floatMoodColor(float64(value))
 }
 
