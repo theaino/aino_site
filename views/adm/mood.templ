@@ -251,7 +251,12 @@ templ Mood(mood models.Mood) {
     <hr/>
     <div class="mood-grid">
       for value := 1; value < 13; value++ {
-        <a href={ "/adm/mood/" + mood.Date.Format(models.DateFormat) + "/set/" + strconv.Itoa(value) }>
+        <a
+          href={ "/adm/mood/" + mood.Date.Format(models.DateFormat) + "/set/" + strconv.Itoa(value) }
+          if mood.ID != 0 && mood.Value != value {
+            onclick={ templ.JSUnsafeFuncCall(fmt.Sprintf("return confirm('Override mood %d with %d?')", mood.Value, value)) }
+          }
+        >
           {{ class := "mood" }}
           {{ if mood.Value == value { class += " selected" } }}
           <button class={ class } style={ "background-color: " + moodColor(value) }>
