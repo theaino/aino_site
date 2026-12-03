@@ -31,11 +31,18 @@ templ moodTimeline(moods []models.Mood) {
           <h4 class="week-heading">{ startDay.AddDate(0, 0, 7 * week).Format("02.01.2006") }</h4>
           <div class="flex-break"></div>
         }
-        for weekday := 0; weekday < 7; weekday++ {
+        if week == weekCount - 1 {
+          <div class="weekday-desc">
+            <span style="width: 100%">Sun</span>
+            <span style="float: right">Mon</span>
+          </div>
+          <div class="flex-break"></div>
+        }
+        for weekday := 6; weekday >= 0; weekday-- {
           {{
             mood := weeks[week * 7 + weekday]
             class := "mood"
-            if addHeading && weekday == 0 {
+            if addHeading && weekday == 6 {
               class += " start-entry"
             }
           }}
@@ -51,6 +58,12 @@ templ moodTimeline(moods []models.Mood) {
       }
     </div>
     <style>
+      .weekday-desc {
+        width: min(50px * 7, 100%);
+      }
+      .weekday-desc span {
+        font-size: 10pt;
+      }
       .week-heading {
         margin-bottom: 0;
       }
