@@ -5,12 +5,41 @@ services:
     restart: always
     environment:
       SERVER_ADDR: "0.0.0.0:8080"
+      ADM_PASSWD: "${ADM_PASSWD:?set ADM_PASSWD in .env}"
+      # Generate with: openssl rand -base64 32
+      # If unset, a random key is used and sessions are lost on every restart.
+      SESSION_KEY: "${SESSION_KEY:-}"
+      MYSQL_DSN: "${MYSQL_USER:-aino_site}:${MYSQL_PASSWORD:?set MYSQL_PASSWORD in .env}@tcp(mariadb:3306)/${MYSQL_DATABASE:-aino_site}?charset=utf8mb4&parseTime=True&loc=Local"
     ports:
       - "8080:8080"
+    depends_on:
+      mariadb:
+        condition: service_healthy
+    networks:
+      - aino_network
+
+  mariadb:
+    image: mariadb:11
+    container_name: aino_site_mariadb
+    restart: always
+    environment:
+      MARIADB_DATABASE: "${MYSQL_DATABASE:-aino_site}"
+      MARIADB_USER: "${MYSQL_USER:-aino_site}"
+      MARIADB_PASSWORD: "${MYSQL_PASSWORD:?set MYSQL_PASSWORD in .env}"
+      MARIADB_ROOT_PASSWORD: "${MYSQL_ROOT_PASSWORD:?set MYSQL_ROOT_PASSWORD in .env}"
+    volumes:
+      - mariadb_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
     networks:
       - aino_network
 
 networks:
   aino_network:
-    external: true
-    name: aino_network
+
+volumes:
+  mariadb_data:
