@@ -15,35 +15,63 @@ templ moodTimeline(moods []models.Mood) {
         moodPadding := int(moods[0].Date.Weekday() - 1) % 7
         startDay = moods[0].Date.AddDate(0, 0, -moodPadding)
       }
+      weekCount := weeksSpanned(moods[0].Date, moods[len(moods)-1].Date)
+      weeks := make([]*models.Mood, weekCount*7)
+      for _, mood := range moods {
+        weekIdx := weeksSpanned(mood.Date, moods[0].Date)-1
+        weekday := (int(mood.Date.Weekday()) + 6) % 7
+        idx := weekIdx * 7 + weekday
+        weeks[idx] = &mood
+      }
     }}
-    {{ moodIdx := 0 }}
-    <div class="mood-grid">
-      if len(moods) > 0 {
-        for day := startDay; day.Before(moods[len(moods)-1].Date.AddDate(0, 0, 1)); day = day.AddDate(0, 0, 1) {
-          if moods[moodIdx].Date.Year() == day.Year() && moods[moodIdx].Date.YearDay() == day.YearDay() {
-            <div class="mood" style={ "background-color: " + moodColor(moods[moodIdx].Value) }>
-              <b>{ moods[moodIdx].Value }</b>
+    <div class="mood-entries">
+      for week := weekCount - 1; week >= 0; week-- {
+        {{ addHeading := week % 4 == 0 }}
+        if addHeading {
+          <h4 class="week-heading">{ startDay.AddDate(0, 0, 7 * week).Format("02.01.2006") }</h4>
+          <div class="flex-break"></div>
+        }
+        for weekday := 0; weekday < 7; weekday++ {
+          {{
+            mood := weeks[week * 7 + weekday]
+            class := "mood"
+            if addHeading && weekday == 0 {
+              class += " start-entry"
+            }
+          }}
+          if mood != nil {
+            <div class={ class } style={ "background-color: " + moodColor(mood.Value) }>
+              <b>{ mood.Value }</b>
             </div>
-            {{ moodIdx++ }}
           } else {
-            <div class="mood" style="background-color: gray"></div>
+            <div class={ class } style="background-color: gray"></div>
           }
         }
+        <div class="flex-break"></div>
       }
     </div>
     <style>
+      .week-heading {
+        margin-bottom: 0;
+      }
+      .start-entry {
+        box-shadow: inset 0 0 0 1px black;
+      }
       div.mood {
         display: flex;
         align-items: center;
         justify-content: center;
         color: black;
-        width: 50px;
-        height: 50px;
+        width: min(50px, 100% / 7);
+        aspect-ratio: 1;
       }
-      div.mood-grid {
-        width: fit-content;
-        display: grid;
-        grid-template-columns: repeat(7, 1fr);
+      .flex-break {
+        flex-basis: 100%;
+        height: 0;
+      }
+      .mood-entries {
+        display: flex;
+        flex-wrap: wrap;
       }
     </style>
   }
@@ -280,4 +308,18 @@ func pluralString(s string, count int) string {
     return s
   }
   return s + "s"
+}
+
+func startOfWeek(t time.Time) time.Time {
+	y, m, d := t.Date()
+	offset := (int(t.Weekday()) + 6) % 7
+	return time.Date(y, m, d-offset, 0, 0, 0, 0, t.Location())
+}
+
+func weeksSpanned(a, b time.Time) int {
+	if b.Before(a) {
+		a, b = b, a
+	}
+	days := int(startOfWeek(b).Sub(startOfWeek(a)).Hours() / 24)
+	return days/7 + 1
 }
